@@ -7,3 +7,11 @@ coverage
 package-lock.json
 src/generated
 storage
+next-env.d.ts
+*.tsbuildinfo
+playwright-report
+test-results
+.env*
+!.env.example
+*.dump
+*.backup

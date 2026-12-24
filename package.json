@@ -6,10 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@fontsource-variable/inter": "5.3.2",
     "@hookform/resolvers": "^7.0.27",
     "@tanstack/react-table": "^9.3.7",
     "class-variance-authority": "^0.7.1",

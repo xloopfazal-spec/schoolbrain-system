@@ -6,8 +6,6 @@ export const siteConfig = {
   description:
     "A centralized school management platform for administrators, teachers, students and parents.",
 
-  version: "1.0.0",
-
   locale: "en-PK",
 
   currency: "PKR",
