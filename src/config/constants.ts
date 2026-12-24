@@ -1,0 +1,52 @@
+export const ATTENDANCE_STATUS = {
+  PRESENT: "PRESENT",
+  ABSENT: "ABSENT",
+  LATE: "LATE",
+  LEAVE: "LEAVE",
+} as const;
+
+export const ACCOUNT_STATUS = {
+  PENDING: "PENDING",
+  ACTIVE: "ACTIVE",
+  INACTIVE: "INACTIVE",
+  SUSPENDED: "SUSPENDED",
+} as const;
+
+export const STUDENT_STATUS = {
+  ACTIVE: "ACTIVE",
+  GRADUATED: "GRADUATED",
+  TRANSFERRED: "TRANSFERRED",
+  WITHDRAWN: "WITHDRAWN",
+} as const;
+
+export const EMPLOYEE_STATUS = {
+  ACTIVE: "ACTIVE",
+  ON_LEAVE: "ON_LEAVE",
+  RESIGNED: "RESIGNED",
+  TERMINATED: "TERMINATED",
+} as const;
+
+export const HOMEWORK_STATUS = {
+  PENDING: "PENDING",
+  SUBMITTED: "SUBMITTED",
+  REVIEWED: "REVIEWED",
+  RETURNED: "RETURNED",
+} as const;
+
+export const PAYMENT_STATUS = {
+  UNPAID: "UNPAID",
+  PARTIALLY_PAID: "PARTIALLY_PAID",
+  PAID: "PAID",
+  CANCELLED: "CANCELLED",
+} as const;
+
+export const LEAVE_STATUS = {
+  PENDING: "PENDING",
+  APPROVED: "APPROVED",
+  REJECTED: "REJECTED",
+} as const;
+
+export const RESULT_STATUS = {
+  DRAFT: "DRAFT",
+  PUBLISHED: "PUBLISHED",
+} as const;

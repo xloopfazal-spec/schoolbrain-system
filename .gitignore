@@ -1,0 +1,60 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Yarn
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Next.js
+/.next/
+/out/
+
+# Production builds
+/build
+/dist
+
+# Testing
+/coverage
+/playwright-report/
+/test-results/
+
+# Environment variables
+.env*
+!.env.example
+
+# Private uploaded documents and reports
+/storage/
+
+# Generated database client
+/src/generated/prisma/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Private keys
+*.pem
+*.key
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Deployment
+.vercel
+
+# Local database backups
+*.dump
+*.backup
