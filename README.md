@@ -4,7 +4,7 @@ SchoolBrain AI is a school management application for administrators, teachers, 
 
 ## Current status
 
-Phase 1 provides a public, responsive homepage with four informational portal cards, reusable UI components, and a local development toolchain. The portals, database, authentication, dashboards, school workflows, AI, and WhatsApp integration are planned.
+The project provides a public, responsive homepage with four informational portal cards, reusable UI components, and a PostgreSQL database foundation using Prisma. The initial migration is applied to the shared Neon development database, and fixed synthetic school data is available through an explicit seed command. The portals, authentication, dashboards, school workflows, AI, and WhatsApp integration are planned.
 
 ## Planned portals
 
@@ -64,10 +64,15 @@ Keep a Git clone on each computer and use the same Node.js and npm versions. Bef
 
 Keep secrets in the local environment or a deployment secret store. Treat `NEXT_PUBLIC_` settings as public. Keep private documents, database dumps, and production records out of Git and out of `public/`. Use synthetic data during development.
 
+## Database documentation
+
+- [Database setup](docs/database-setup.md)
+- [Database architecture](docs/database-architecture.md)
+
 ## Roadmap
 
-1. Finish Phase 1 verification and document the shared development workflow.
-2. Select a PostgreSQL provider and Prisma version, then establish schema, migrations, and synthetic seed data.
+1. Phase 1 completed the application foundation and documented the shared development workflow.
+2. Completed the PostgreSQL and Prisma foundation, initial migration, and synthetic development seed data.
 3. Add Better Auth and enforce role and record access on the server.
 4. Build portal layouts and school workflows for enrollment, attendance, academics, fees, payroll, and documents.
 5. Evaluate Azure hosting, optional integrations, and AI in later phases.

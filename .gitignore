@@ -58,3 +58,4 @@ next-env.d.ts
 # Local database backups
 *.dump
 *.backup
+.neon
