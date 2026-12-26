@@ -1,40 +1,404 @@
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "esm"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "esm"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
   provider = "postgresql"
 }
 
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum MembershipRoleType {
+  ADMIN
+  TEACHER
+  STUDENT
+  PARENT
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  TEMPORARY
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  ON_LEAVE
+  RESIGNED
+  TERMINATED
+}
+
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+  GRADUATED
+  TRANSFERRED
+  WITHDRAWN
+  SUSPENDED
+}
+
+enum GuardianRelationshipType {
+  FATHER
+  MOTHER
+  LEGAL_GUARDIAN
+  OTHER
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  ENDED
+  CANCELLED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  TRANSFERRED
+  WITHDRAWN
+}
+
 model School {
-  id            String         @id @default(uuid()) @db.Uuid
-  name          String
-  code          String         @unique
-  email         String?
-  phone         String?
-  address       String?
-  city          String?
-  country       String         @default("Pakistan")
-  timeZone      String         @default("Asia/Karachi")
-  currency      String         @default("PKR") @db.Char(3)
-  isActive      Boolean        @default(true)
-  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
-  academicYears AcademicYear[]
+  id                 String              @id @default(uuid()) @db.Uuid
+  name               String
+  code               String              @unique
+  email              String?
+  phone              String?
+  address            String?
+  city               String?
+  country            String              @default("Pakistan")
+  timeZone           String              @default("Asia/Karachi")
+  currency           String              @default("PKR") @db.Char(3)
+  isActive           Boolean             @default(true)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(3)
+  academicYears      AcademicYear[]
+  memberships        SchoolMembership[]
+  staff              Staff[]
+  students           Student[]
+  guardians          Guardian[]
+  classes            SchoolClass[]
+  sections           Section[]
+  subjects           Subject[]
+  sectionSubjects    SectionSubject[]
+  teacherAssignments TeacherAssignment[]
+  enrollments        Enrollment[]
 }
 
 model AcademicYear {
-  id        String   @id @default(uuid()) @db.Uuid
-  schoolId  String   @db.Uuid
-  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
-  name      String
-  startDate DateTime @db.Date
-  endDate   DateTime @db.Date
-  isCurrent Boolean  @default(false)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  id          String       @id @default(uuid()) @db.Uuid
+  schoolId    String       @db.Uuid
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  name        String
+  startDate   DateTime     @db.Date
+  endDate     DateTime     @db.Date
+  isCurrent   Boolean      @default(false)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+  sections    Section[]
+  enrollments Enrollment[]
 
   @@unique([schoolId, name])
+  @@unique([schoolId, id], map: "AcademicYear_school_id_key")
+  @@unique([schoolId], where: raw("\"isCurrent\" = true"), map: "AcademicYear_one_current_per_school_key")
+}
+
+model User {
+  id            String             @id @default(uuid()) @db.Uuid
+  name          String
+  email         String?            @unique
+  emailVerified Boolean            @default(false)
+  image         String?
+  status        UserStatus         @default(ACTIVE)
+  createdAt     DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt @db.Timestamptz(3)
+  memberships   SchoolMembership[]
+}
+
+model SchoolMembership {
+  id            String           @id @default(uuid()) @db.Uuid
+  schoolId      String           @db.Uuid
+  userId        String           @db.Uuid
+  schoolLoginId String?
+  status        MembershipStatus @default(PENDING)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @db.Timestamptz(3)
+  school        School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user          User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  roles         MembershipRole[]
+  staff         Staff?
+  student       Student?
+  guardian      Guardian?
+
+  @@unique([schoolId, userId])
+  @@unique([schoolId, id], map: "SchoolMembership_school_id_key")
+  @@unique([schoolId, schoolLoginId])
+  @@index([userId])
+  @@index([schoolId, status])
+}
+
+model MembershipRole {
+  id           String             @id @default(uuid()) @db.Uuid
+  schoolId     String             @db.Uuid
+  membershipId String             @db.Uuid
+  role         MembershipRoleType
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  membership   SchoolMembership   @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([membershipId, role])
+  @@index([schoolId, membershipId])
+  @@index([schoolId, role])
+}
+
+model Staff {
+  id              String            @id @default(uuid()) @db.Uuid
+  schoolId        String            @db.Uuid
+  membershipId    String?           @db.Uuid
+  employeeCode    String
+  fullName        String
+  contactEmail    String?
+  phone           String?
+  address         String?
+  dateOfBirth     DateTime?         @db.Date
+  joiningDate     DateTime          @db.Date
+  employmentType  EmploymentType
+  department      String?
+  designation     String
+  status          EmployeeStatus    @default(ACTIVE)
+  profileImageRef String?
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+  school          School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  membership      SchoolMembership? @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: Restrict)
+  teacher         Teacher?
+
+  @@unique([schoolId, employeeCode])
+  @@unique([schoolId, id], map: "Staff_school_id_key")
+  @@unique([schoolId, membershipId])
+  @@index([schoolId, status])
+}
+
+model Teacher {
+  id              String              @id @default(uuid()) @db.Uuid
+  schoolId        String              @db.Uuid
+  staffId         String              @db.Uuid
+  qualification   String?
+  specialization  String?
+  experienceYears Int?
+  teachingSince   DateTime?           @db.Date
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @db.Timestamptz(3)
+  staff           Staff               @relation(fields: [schoolId, staffId], references: [schoolId, id], onDelete: Restrict)
+  assignments     TeacherAssignment[]
+
+  @@unique([schoolId, staffId])
+  @@unique([schoolId, id], map: "Teacher_school_id_key")
+}
+
+model Student {
+  id              String            @id @default(uuid()) @db.Uuid
+  schoolId        String            @db.Uuid
+  membershipId    String?           @db.Uuid
+  admissionNumber String
+  fullName        String
+  dateOfBirth     DateTime?         @db.Date
+  gender          String?
+  admissionDate   DateTime          @db.Date
+  contactEmail    String?
+  phone           String?
+  address         String?
+  profileImageRef String?
+  status          StudentStatus     @default(ACTIVE)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+  school          School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  membership      SchoolMembership? @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: Restrict)
+  guardians       StudentGuardian[]
+  enrollments     Enrollment[]
+
+  @@unique([schoolId, admissionNumber])
+  @@unique([schoolId, id], map: "Student_school_id_key")
+  @@unique([schoolId, membershipId])
+  @@index([schoolId, status])
+}
+
+model Guardian {
+  id                String            @id @default(uuid()) @db.Uuid
+  schoolId          String            @db.Uuid
+  membershipId      String?           @db.Uuid
+  fullName          String
+  phone             String?
+  email             String?
+  occupation        String?
+  address           String?
+  emergencyPhone    String?
+  emergencyRelation String?
+  isActive          Boolean           @default(true)
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @db.Timestamptz(3)
+  school            School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  membership        SchoolMembership? @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: Restrict)
+  students          StudentGuardian[]
+
+  @@unique([schoolId, id], map: "Guardian_school_id_key")
+  @@unique([schoolId, membershipId])
+  @@index([schoolId, isActive])
+}
+
+model StudentGuardian {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  schoolId                String                   @db.Uuid
+  studentId               String                   @db.Uuid
+  guardianId              String                   @db.Uuid
+  relationship            GuardianRelationshipType
+  isPrimary               Boolean                  @default(false)
+  isEmergencyContact      Boolean                  @default(false)
+  hasPortalAccess         Boolean                  @default(false)
+  canReceiveNotifications Boolean                  @default(false)
+  canViewAcademic         Boolean                  @default(false)
+  canViewFinancial        Boolean                  @default(false)
+  createdAt               DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                 @updatedAt @db.Timestamptz(3)
+  student                 Student                  @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  guardian                Guardian                 @relation(fields: [schoolId, guardianId], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([schoolId, studentId, guardianId])
+  @@unique([schoolId, studentId], where: raw("\"isPrimary\" = true"), map: "StudentGuardian_one_primary_per_student")
+  @@index([schoolId, guardianId])
+}
+
+model SchoolClass {
+  id           String    @id @default(uuid()) @db.Uuid
+  schoolId     String    @db.Uuid
+  name         String
+  code         String
+  displayOrder Int       @default(0)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  school       School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  sections     Section[]
+
+  @@unique([schoolId, code])
+  @@unique([schoolId, name])
+  @@unique([schoolId, id], map: "SchoolClass_school_id_key")
+  @@index([schoolId, isActive, displayOrder])
+}
+
+model Section {
+  id             String           @id @default(uuid()) @db.Uuid
+  schoolId       String           @db.Uuid
+  schoolClassId  String           @db.Uuid
+  academicYearId String           @db.Uuid
+  name           String
+  capacity       Int?
+  roomLabel      String?
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @db.Timestamptz(3)
+  school         School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  schoolClass    SchoolClass      @relation(fields: [schoolId, schoolClassId], references: [schoolId, id], onDelete: Restrict)
+  academicYear   AcademicYear     @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Restrict)
+  subjects       SectionSubject[]
+  enrollments    Enrollment[]
+
+  @@unique([schoolId, schoolClassId, academicYearId, name])
+  @@unique([schoolId, id], map: "Section_school_id_key")
+  @@unique([schoolId, id, academicYearId], map: "Section_school_id_year_key")
+  @@index([schoolId, academicYearId, isActive])
+}
+
+model Subject {
+  id          String           @id @default(uuid()) @db.Uuid
+  schoolId    String           @db.Uuid
+  name        String
+  code        String
+  description String?
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  sections    SectionSubject[]
+
+  @@unique([schoolId, code])
+  @@unique([schoolId, name])
+  @@unique([schoolId, id], map: "Subject_school_id_key")
+  @@index([schoolId, isActive])
+}
+
+model SectionSubject {
+  id            String              @id @default(uuid()) @db.Uuid
+  schoolId      String              @db.Uuid
+  sectionId     String              @db.Uuid
+  subjectId     String              @db.Uuid
+  weeklyPeriods Int?
+  isRequired    Boolean             @default(true)
+  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(3)
+  school        School              @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  section       Section             @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Restrict)
+  subject       Subject             @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Restrict)
+  assignments   TeacherAssignment[]
+
+  @@unique([schoolId, sectionId, subjectId])
+  @@unique([schoolId, id], map: "SectionSubject_school_id_key")
+  @@index([schoolId, subjectId])
+}
+
+model TeacherAssignment {
+  id               String           @id @default(uuid()) @db.Uuid
+  schoolId         String           @db.Uuid
+  teacherId        String           @db.Uuid
+  sectionSubjectId String           @db.Uuid
+  startDate        DateTime         @db.Date
+  endDate          DateTime?        @db.Date
+  status           AssignmentStatus @default(ACTIVE)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(3)
+  school           School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  teacher          Teacher          @relation(fields: [schoolId, teacherId], references: [schoolId, id], onDelete: Restrict)
+  sectionSubject   SectionSubject   @relation(fields: [schoolId, sectionSubjectId], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([schoolId, teacherId, sectionSubjectId], where: raw("\"status\" = 'ACTIVE'"), map: "TeacherAssignment_one_active_pair")
+  @@index([schoolId, teacherId, startDate])
+  @@index([schoolId, sectionSubjectId, status])
+}
+
+model Enrollment {
+  id             String           @id @default(uuid()) @db.Uuid
+  schoolId       String           @db.Uuid
+  studentId      String           @db.Uuid
+  sectionId      String           @db.Uuid
+  academicYearId String           @db.Uuid
+  rollNumber     String
+  enrollmentDate DateTime         @db.Date
+  endDate        DateTime?        @db.Date
+  status         EnrollmentStatus @default(ACTIVE)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @db.Timestamptz(3)
+  school         School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student        Student          @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  section        Section          @relation(fields: [schoolId, sectionId, academicYearId], references: [schoolId, id, academicYearId], onDelete: Restrict)
+  academicYear   AcademicYear     @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([schoolId, studentId, academicYearId], where: raw("\"status\" = 'ACTIVE'"), map: "Enrollment_one_active_student_year")
+  @@unique([schoolId, sectionId, rollNumber], where: raw("\"status\" = 'ACTIVE'"), map: "Enrollment_one_active_roll_number")
+  @@index([schoolId, studentId, academicYearId])
+  @@index([schoolId, academicYearId])
+  @@index([schoolId, sectionId, academicYearId])
+  @@index([schoolId, sectionId, status])
 }

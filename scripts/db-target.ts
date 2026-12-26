@@ -12,19 +12,28 @@ const target = {
 };
 
 export function assertDevelopmentDatabase(): URL {
-  const urlValue = process.env.DATABASE_URL?.trim();
-  if (!urlValue) throw new Error("DATABASE_URL is required.");
-
-  let url: URL;
-  try {
-    url = new URL(urlValue);
-  } catch {
-    throw new Error("DATABASE_URL is not a valid PostgreSQL URL.");
-  }
-
-  const database = decodeURIComponent(url.pathname.replace(/^\//, ""));
-  const host = url.hostname.toLowerCase();
-  const endpointMatches = new RegExp(`^${target.endpointId}(?:-pooler)?\\.`).test(host);
+  const urls = [
+    ["DATABASE_URL", process.env.DATABASE_URL?.trim()],
+    ["DIRECT_URL", process.env.DIRECT_URL?.trim()],
+  ] as const;
+  const parsed = urls.map(([name, value]) => {
+    if (!value) throw new Error(`${name} is required for database operations.`);
+    let url: URL;
+    try {
+      url = new URL(value);
+    } catch {
+      throw new Error(`${name} is not a valid PostgreSQL URL.`);
+    }
+    const database = decodeURIComponent(url.pathname.replace(/^\//, ""));
+    const host = url.hostname.toLowerCase();
+    const endpointMatches = new RegExp(`^${target.endpointId}(?:-pooler)?\\.`).test(host);
+    if (database !== target.database || !endpointMatches) {
+      throw new Error(
+        `Database operation blocked: ${name} does not target the verified SchoolBrain development endpoint and database.`,
+      );
+    }
+    return url;
+  });
   const branchMatches =
     process.env.NEON_BRANCH_ID === target.branchId &&
     process.env.NEON_BRANCH === target.branchName;
@@ -44,15 +53,14 @@ export function assertDevelopmentDatabase(): URL {
     neonConfig.projectId !== target.projectId ||
     neonConfig.branch !== target.branchName ||
     !branchMatches ||
-    database !== target.database ||
-    !endpointMatches
+    parsed.length !== 2
   ) {
     throw new Error(
       "Database operation blocked: configured target is not the verified SchoolBrain development database.",
     );
   }
 
-  return url;
+  return parsed[0];
 }
 
 export function safeConnectionSummary(): string {

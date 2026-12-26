@@ -19,7 +19,7 @@
     "db:check": "node scripts/db-check.mjs",
     "db:seed": "tsx prisma/seed.ts",
     "db:verify": "tsx scripts/db-verify.ts",
-    "db:test": "tsx --test scripts/db-constraints.test.ts",
+    "db:test": "tsx --test scripts/db-constraints.test.ts scripts/db-demo-relationships.test.ts",
     "postinstall": "npm run db:generate"
   },
   "dependencies": {
