@@ -3,6 +3,7 @@ import test from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { assertDevelopmentDatabase } from "./db-target";
+import { getDemoSchoolId } from "./demo-school";
 import { CURRENT_YEAR, guardians, id, principal, students, teacherLoginId } from "../prisma/seeds/demo-data";
 
 const url = assertDevelopmentDatabase();
@@ -10,7 +11,7 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.
 
 test("demonstration school relationship queries", async (t) => {
   t.after(async () => prisma.$disconnect());
-  const school = await prisma.school.findUniqueOrThrow({ where: { code: "SBMS-001" } });
+  const school = await prisma.school.findUniqueOrThrow({ where: { id: getDemoSchoolId() } });
   const currentYear = await prisma.academicYear.findUniqueOrThrow({
     where: { schoolId_name: { schoolId: school.id, name: CURRENT_YEAR } },
   });

@@ -6,13 +6,20 @@ import { PrismaClient } from "@/generated/prisma/client";
 
 const globalForDb = globalThis as typeof globalThis & {
   schoolBrainDb?: PrismaClient;
+  schoolBrainDbVersion?: string;
 };
+
+const clientSchemaVersion = "email-onboarding-20261231";
 
 let db: PrismaClient | undefined;
 
 export function getDb(): PrismaClient {
   const existing = db ?? globalForDb.schoolBrainDb;
-  if (existing) return existing;
+  // Regenerating Prisma during Next.js development can leave an older client
+  // cached on globalThis. Replace it when its model delegates are outdated.
+  const delegates = existing as unknown as Record<string, unknown> | undefined;
+  if (existing && delegates?.authAuditLog && delegates.accountSecurityToken && (process.env.NODE_ENV === "production" || globalForDb.schoolBrainDbVersion === clientSchemaVersion)) return existing;
+  if (existing) void existing.$disconnect().catch(() => undefined);
 
   const connectionString = process.env.DATABASE_URL?.trim();
   if (!connectionString) {
@@ -30,6 +37,7 @@ export function getDb(): PrismaClient {
 
   if (process.env.NODE_ENV !== "production") {
     globalForDb.schoolBrainDb = db;
+    globalForDb.schoolBrainDbVersion = clientSchemaVersion;
   }
 
   return db;

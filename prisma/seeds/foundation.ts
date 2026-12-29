@@ -1,10 +1,6 @@
 import type { PrismaClient } from "../../src/generated/prisma/client";
 import { developmentAcademicYears } from "./academic-years";
-import { developmentSchool } from "./schools";
-
-function sameSchool(actual: Record<string, unknown>): boolean {
-  return Object.entries(developmentSchool).every(([key, value]) => actual[key] === value);
-}
+import { getDemoSchoolId } from "../../scripts/demo-school";
 
 function sameAcademicYear(
   actual: { name: string; startDate: Date; endDate: Date; isCurrent: boolean },
@@ -23,24 +19,15 @@ export async function ensureFoundation(prisma: PrismaClient): Promise<{
   academicYearIds: Map<string, string>;
 }> {
   return prisma.$transaction(async (tx) => {
-    const byCode = await tx.school.findUnique({ where: { code: developmentSchool.code } });
-    const byName = await tx.school.findFirst({ where: { name: developmentSchool.name } });
-
-    if (byCode && !sameSchool(byCode)) {
-      throw new Error(`Seed conflict: school code ${developmentSchool.code} belongs to different data.`);
-    }
-    if (byName && byCode?.id !== byName.id) {
-      throw new Error(`Seed conflict: school name ${developmentSchool.name} belongs to another school.`);
-    }
-
-    const owner = byCode ?? (await tx.school.create({ data: developmentSchool }));
+    const owner = await tx.school.findUnique({ where: { id: getDemoSchoolId() } });
+    if (!owner) throw new Error("Configured development school UUID was not found; no school was created.");
     const currentYear = await tx.academicYear.findFirst({
       where: { schoolId: owner.id, isCurrent: true },
     });
     const expectedCurrent = developmentAcademicYears.find((year) => year.isCurrent);
     if (currentYear && currentYear.name !== expectedCurrent?.name) {
       throw new Error(
-        `Seed conflict: school ${developmentSchool.code} already has a different current academic year (${currentYear.name}).`,
+        `Seed conflict: configured school already has a different current academic year (${currentYear.name}).`,
       );
     }
 

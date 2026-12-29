@@ -1,0 +1,4 @@
+import Link from "next/link";
+import { ShieldAlert } from "lucide-react";
+import { Brand } from "@/components/brand";
+export default function UnauthorizedPage() { return <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-5 text-center"><Brand/><div className="mt-12 flex size-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700"><ShieldAlert className="size-7"/></div><h1 className="mt-6 text-3xl font-semibold tracking-tight">Access unavailable</h1><p className="mt-3 max-w-sm text-sm leading-6 text-slate-500">Your school account does not have access to this portal. Contact your administrator if you need help.</p><Link href="/" className="mt-7 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700">Go to my portal</Link></main>; }

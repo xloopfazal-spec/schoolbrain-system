@@ -1,0 +1,19 @@
+# Authentication development setup
+
+This implementation is under development and has not yet been approved for production use. Install the locked dependencies using `npm ci`, and run `npm run db:generate`. Apply reviewed migrations only to the verified development branch using the database setup procedure.
+
+Configure `NEXTAUTH_URL` and a private random `NEXTAUTH_SECRET` in the ignored `.env` on each computer. All instances serving the same environment must share the same secret; distinct environments must use different secrets. Transfer secrets through an approved private channel. Both database URLs must retain `sslmode=verify-full`. Never put secrets in `NEXT_PUBLIC_` variables or Git.
+
+Run `npm run auth:setup-demo` interactively on a trusted development computer. Select one of ADM-001, TCH-001, STU-001, and PAR-081, then enter and confirm a private password. Existing credentials are not overwritten. The script validates the selected school's development endpoint, membership and expected role. The ordinary seed does not create credentials.
+
+To replace an existing active demo credential privately, run `npm run auth:reset-demo` in an interactive terminal. Select the allowlisted account, type the displayed `RESET <user ID>` confirmation, and enter the new password twice when prompted. Input is hidden. The command verifies both development database targets and TLS mode, preserves other accounts, revokes the selected membership's sessions and unused security codes, and records a security event. It does not clear login rate limits. This is development-only recovery, not a production administration workflow.
+
+To diagnose a demo login privately, `npm run auth:verify-demo` prompts for an allowlisted account and a hidden password, resolves the current school code using `DEMO_SCHOOL_ID`, and invokes the normal school-ID validation, account checks, audit logging and rate limiting. It does not create a browser session or reset a password. Attempts count toward the usual temporary login limit.
+
+Run `npm run auth:test` for isolated development database tests. Do not point this command at production. For HTTP coverage, start the local development server separately and run `$env:AUTH_TEST_BASE_URL='http://localhost:3000'; npm run auth:test`. Without that setting, the HTTP case is reported as skipped. The authorization tests use Node's experimental test module mocking for the session boundary.
+
+Administrator-only server functions issue activation or password-reset tokens following in-person identity verification. The functions return the token to the authorized caller exactly once; do not log it. Deliver it through a private, verified channel. An administrative user creation interface has not been built. `npm run auth:cleanup-rate-limits` removes only obsolete development rate counters; token and audit retention require separate policy and tooling.
+
+Sign in as a principal and open **Manage accounts**. Search for the account, confirm identity, and select **Generate Activation Code** when it has no credentials. The code appears once; deliver it privately. The recipient enters it at `/activate` and sets their own password. For an existing active credential use **Generate Password Reset Code** and `/reset-password`. The principal never sees the chosen password. User profile creation is not available in this milestone.
+
+The login page offers verified-email sign-in and a separate school-ID option. Email verification and automated email delivery are still being implemented; see [email-setup.md](./email-setup.md). A principal can update the school code under **School settings** after confirming their password. Development seed, verification and demo credential commands use the privately configured `DEMO_SCHOOL_ID` UUID, so the school remains identifiable if its code or name changes. Copy this nonsecret UUID into the office computer's private `.env`; never use a production UUID for development seed commands.

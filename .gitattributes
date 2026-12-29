@@ -1,0 +1,3 @@
+# Reproduce the bytes used for the seven applied Prisma migration checksums.
+prisma/migrations/*/migration.sql text eol=lf
+prisma/migrations/20261226000000_add_core_school_management_models/migration.sql text eol=crlf

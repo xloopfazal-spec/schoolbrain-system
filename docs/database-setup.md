@@ -20,6 +20,12 @@ For a fresh local clone, install dependencies and set up that computer's own `.e
 
 Run `npm run db:check` before database work.
 
+### Moving between home and office
+
+Push reviewed source work before changing computers. In the other clone, run `git status --short --branch`, resolve any local work, then `git switch main`, `git pull --ff-only origin main` and `npm ci`. The installation generates Prisma Client. For a new clone only, copy `.env.example` to `.env` and fill private values through your approved secret store. Set `DEMO_SCHOOL_ID` to the existing demonstration school's UUID and create the local development pin shown above. Keep both URLs on the same development branch with `sslmode=verify-full`.
+
+Run `npm run db:check` and `npm run db:verify`, start the local mailbox as described in [email setup](email-setup.md), then run `npm run dev` and open the localhost URL printed by Next.js. Both PCs share database records. A Git pull does not require seeding or reapplying an existing migration. Coordinate schema changes from one up-to-date checkout and review migration history before applying any new migration.
+
 The following project-creation instructions are only for a separately authorized replacement development database. They are not needed for this shared project:
 
 1. Create your own account at the [Neon Console](https://console.neon.tech/) and select the Free plan.

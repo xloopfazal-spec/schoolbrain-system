@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { assertDevelopmentDatabase } from "./db-target";
+import { getDemoSchoolId } from "./demo-school";
 import {
   CURRENT_YEAR,
   classGrades,
@@ -107,10 +108,10 @@ async function main(): Promise<void> {
       SELECT current_database() AS database, current_schema() AS schema
     `;
     const school = await prisma.school.findUnique({
-      where: { code: "SBMS-001" },
+      where: { id: getDemoSchoolId() },
       include: { academicYears: { orderBy: { startDate: "asc" } } },
     });
-    if (!school) throw new Error("Development school SBMS-001 was not found.");
+    if (!school) throw new Error("Configured development school was not found.");
 
     const currentYears = school.academicYears.filter((year) => year.isCurrent);
     const expectedDates = [
@@ -123,9 +124,7 @@ async function main(): Promise<void> {
       return year?.startDate.toISOString().slice(0, 10) === start &&
         year.endDate.toISOString().slice(0, 10) === end;
     });
-    const schoolValid = school.name === "SchoolBrain Model School" &&
-      school.city === "Karachi" && school.currency.trim() === "PKR" &&
-      school.timeZone === "Asia/Karachi" && school.academicYears.length === 3 &&
+    const schoolValid = school.isActive && school.academicYears.length === 3 &&
       currentYears.length === 1 && currentYears[0]?.name === CURRENT_YEAR && datesValid &&
       school.academicYears.every((year) => year.schoolId === school.id);
     if (target[0]?.database !== "neondb" || target[0]?.schema !== "public" || !schoolValid) {

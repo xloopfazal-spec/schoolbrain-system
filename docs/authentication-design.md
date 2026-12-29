@@ -1,5 +1,9 @@
 # Authentication design proposal
 
+## Implementation status
+
+The core uses `next-auth` 4.24.15 Credentials, existing membership records, Argon2id and database-backed login counters. Administrator-authorized token issuance and single-use activation and recovery consumption are implemented as server-only services; delivery and user interfaces remain future work. See [authentication-security.md](./authentication-security.md) for controls and remaining release blockers. The recommendation below records the preceding design investigation.
+
 ## Recommendation
 
 Use a school-scoped identifier plus password for student and staff sign-in: `schoolCode + schoolLoginId + password`. Use the existing `SchoolMembership` as the scope and identifier source. Keep the current `User.email` optional and do not fabricate student email addresses.

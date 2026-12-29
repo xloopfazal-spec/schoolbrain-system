@@ -26,7 +26,9 @@ export function assertDevelopmentDatabase(): URL {
     }
     const database = decodeURIComponent(url.pathname.replace(/^\//, ""));
     const host = url.hostname.toLowerCase();
-    const endpointMatches = new RegExp(`^${target.endpointId}(?:-pooler)?\\.`).test(host);
+    const endpointDomain = "c-5.ap-southeast-1.aws.neon.tech";
+    const endpointMatches = host === `${target.endpointId}.${endpointDomain}` ||
+      host === `${target.endpointId}-pooler.${endpointDomain}`;
     if (database !== target.database || !endpointMatches) {
       throw new Error(
         `Database operation blocked: ${name} does not target the verified SchoolBrain development endpoint and database.`,

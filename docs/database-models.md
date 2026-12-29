@@ -84,3 +84,6 @@ See [authentication-design.md](./authentication-design.md) for the proposed futu
 ## Migration
 
 The additive migration is `20261226000000_add_core_school_management_models`. It leaves `20261224000000_init_school_foundation` unchanged and does not update or delete the seeded school or academic years.
+# Account security additions
+
+`AuthCredential` is unique per school membership and stores an Argon2id hash, active status and session version. `LoginRateLimit` stores atomic counters keyed by HMAC, without raw account or network identifiers. `AccountSecurityToken` stores a unique token hash, purpose, expiry, consumption and revocation timestamps; composite foreign keys bind the target and issuer to the same school. `AuthAuditLog` records minimal event identifiers, membership IDs, outcome and time, and is available only to trusted server-side code. Audit identifiers are retained as historical references and do not cascade on deletion. See [authentication-security.md](./authentication-security.md) for workflow and retention limitations.

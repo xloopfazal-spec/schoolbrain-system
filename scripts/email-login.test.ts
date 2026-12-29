@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import test from "node:test";
+import { assertDevelopmentDatabase } from "./db-target";
+import { getDb } from "../src/lib/db";
+import { hashPassword } from "../src/features/authentication/services/password";
+import { validateEmailLogin } from "../src/features/authentication/services/email-login";
+import { validateUnifiedLogin } from "../src/features/authentication/services/unified-login";
+
+test("email login requires verification and rejects ambiguous membership matches", async (t) => {
+  assertDevelopmentDatabase();
+  assert.notEqual(process.env.NODE_ENV, "production");
+  const secret = process.env.NEXTAUTH_SECRET;
+  assert.ok(secret);
+  const db = getDb(), schools: string[] = [], correlationId = randomUUID();
+  const email = `test-${randomUUID()}@example.com`, password = randomBytes(32).toString("base64url");
+  const loginId = `T-${randomUUID().toUpperCase()}`;
+  const limitKey = (scope: string, value: string) => createHmac("sha256", secret).update(JSON.stringify([scope, value])).digest("hex");
+  const additionalKeys: string[] = [limitKey("unified-id", loginId), limitKey("account", `__NO_MATCH__\0${loginId}`)];
+  const key = createHmac("sha256", secret).update(JSON.stringify(["email-account", email])).digest("hex");
+  let userId: string | undefined, duplicateUserId: string | undefined;
+  try {
+    const school1 = await db.school.create({ data: { name: "Synthetic Email School", code: `TEST-${randomUUID().toUpperCase()}` } }); schools.push(school1.id);
+    const school2 = await db.school.create({ data: { name: "Synthetic Email School", code: `TEST-${randomUUID().toUpperCase()}` } }); schools.push(school2.id);
+    const user = await db.user.create({ data: { name: "Synthetic Email User", email, emailVerified: false } }); userId = user.id;
+    const member = await db.schoolMembership.create({ data: { schoolId: school1.id, userId, schoolLoginId: loginId, status: "ACTIVE", roles: { create: { role: "TEACHER" } } } });
+    additionalKeys.push(limitKey("account", `${school1.code}\0${loginId}`), limitKey("account", `${school2.code}\0${loginId}`));
+    const hash = await hashPassword(password);
+    await db.authCredential.create({ data: { membershipId: member.id, passwordHash: hash, isActive: true } });
+    assert.equal(await validateEmailLogin({ email, password }, undefined, correlationId), null);
+    await db.user.update({ where: { id: userId }, data: { emailVerified: true } });
+    assert.equal(await validateEmailLogin({ email, password: `${password}!` }, undefined, correlationId), null);
+    assert.equal((await validateEmailLogin({ email: email.toUpperCase(), password }, undefined, correlationId))?.membershipId, member.id);
+    assert.equal((await validateUnifiedLogin({ identifier: loginId.toLowerCase(), password }, undefined, correlationId))?.membershipId, member.id);
+    assert.equal((await validateUnifiedLogin({ identifier: email, password }, undefined, correlationId))?.membershipId, member.id);
+    const second = await db.schoolMembership.create({ data: { schoolId: school2.id, userId, schoolLoginId: loginId, status: "ACTIVE", roles: { create: { role: "PARENT" } } } });
+    await db.authCredential.create({ data: { membershipId: second.id, passwordHash: hash, isActive: true } });
+    assert.equal(await validateUnifiedLogin({ identifier: loginId, password }, undefined, correlationId), null);
+    assert.equal((await validateUnifiedLogin({ identifier: loginId, password, schoolCode: school2.code }, undefined, correlationId))?.membershipId, second.id);
+    assert.equal(await validateEmailLogin({ email, password }, undefined, correlationId), null);
+    assert.equal((await validateEmailLogin({ email, password, schoolCode: school2.code.toLowerCase() }, undefined, correlationId))?.membershipId, second.id);
+    assert.equal(await validateEmailLogin({ email, password, schoolCode: "NONEXISTENT" }, undefined, correlationId), null);
+    await db.authCredential.update({ where: { membershipId: second.id }, data: { passwordHash: await hashPassword(randomBytes(32).toString("base64url")) } });
+    assert.equal((await validateEmailLogin({ email, password }, undefined, correlationId))?.membershipId, member.id);
+    await assert.rejects(db.user.create({ data: { name: "Synthetic Duplicate", email: email.toUpperCase(), emailVerified: true } }).then((created) => { duplicateUserId = created.id; return created; }));
+    for (const [label, identifier] of [["school ID", loginId], ["verified email", email]] as const) await t.test(`unified ${label} creates an HTTP session`, { skip: process.env.AUTH_TEST_BASE_URL !== "http://localhost:3000" }, async () => {
+      const base = "http://localhost:3000";
+      const csrfResponse = await fetch(`${base}/api/auth/csrf`);
+      const csrfCookie = csrfResponse.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
+      const csrf = (await csrfResponse.json()) as { csrfToken: string };
+      const response = await fetch(`${base}/api/auth/callback/unified-credentials`, { method: "POST", redirect: "manual", headers: { cookie: csrfCookie, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrfToken: csrf.csrfToken, identifier, schoolCode: school1.code, password, callbackUrl: base }) });
+      const cookie = response.headers.getSetCookie().find((value) => /^(?:__Secure-)?next-auth\.session-token=/.test(value))?.split(";")[0];
+      assert.ok(cookie, "Unified login should issue a session cookie.");
+      const session = await fetch(`${base}/api/auth/session`, { headers: { cookie } });
+      const body = (await session.json()) as { user?: { membershipId?: string } };
+      assert.equal(body.user?.membershipId, member.id);
+      const logout = await fetch(`${base}/api/auth/signout`, { method: "POST", redirect: "manual", headers: { cookie: `${csrfCookie}; ${cookie}`, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrfToken: csrf.csrfToken, callbackUrl: base }) });
+      assert.ok(logout.status >= 200 && logout.status < 400);
+    });
+    await t.test("verified email creates an HTTP session", { skip: process.env.AUTH_TEST_BASE_URL !== "http://localhost:3000" }, async () => {
+      const base = "http://localhost:3000";
+      const csrfResponse = await fetch(`${base}/api/auth/csrf`);
+      const csrfCookie = csrfResponse.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
+      const csrf = (await csrfResponse.json()) as { csrfToken: string };
+      const response = await fetch(`${base}/api/auth/callback/email-credentials`, { method: "POST", redirect: "manual", headers: { cookie: csrfCookie, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrfToken: csrf.csrfToken, email, password, callbackUrl: base }) });
+      const cookie = response.headers.getSetCookie().find((value) => /^(?:__Secure-)?next-auth\.session-token=/.test(value))?.split(";")[0];
+      assert.ok(cookie, "Verified email login should issue a session cookie.");
+      const session = await fetch(`${base}/api/auth/session`, { headers: { cookie } });
+      const body = (await session.json()) as { user?: { membershipId?: string } };
+      assert.equal(body.user?.membershipId, member.id);
+      const logout = await fetch(`${base}/api/auth/signout`, { method: "POST", redirect: "manual", headers: { cookie: `${csrfCookie}; ${cookie}`, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrfToken: csrf.csrfToken, callbackUrl: base }) });
+      assert.ok(logout.status >= 200 && logout.status < 400);
+    });
+  } finally {
+    await db.authAuditLog.deleteMany({ where: { OR: [{ correlationId }, { schoolId: { in: schools } }] } });
+    const memberships = await db.schoolMembership.findMany({ where: { schoolId: { in: schools } }, select: { id: true } });
+    await db.authCredential.deleteMany({ where: { membershipId: { in: memberships.map((item) => item.id) } } });
+    await db.membershipRole.deleteMany({ where: { schoolId: { in: schools } } });
+    await db.schoolMembership.deleteMany({ where: { schoolId: { in: schools } } });
+    if (userId || duplicateUserId) await db.user.deleteMany({ where: { id: { in: [userId, duplicateUserId].filter((id): id is string => !!id) } } });
+    await db.school.deleteMany({ where: { id: { in: schools } } });
+    await db.loginRateLimit.deleteMany({ where: { key: { in: [key, ...additionalKeys] } } });
+    await db.$disconnect();
+  }
+});

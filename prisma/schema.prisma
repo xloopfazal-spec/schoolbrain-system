@@ -29,6 +29,11 @@ enum MembershipRoleType {
   PARENT
 }
 
+enum AccountTokenPurpose {
+  ACTIVATION
+  PASSWORD_RESET
+}
+
 enum EmploymentType {
   FULL_TIME
   PART_TIME
@@ -143,12 +148,68 @@ model SchoolMembership {
   staff         Staff?
   student       Student?
   guardian      Guardian?
+  credential    AuthCredential?
+  securityTokens AccountSecurityToken[] @relation("TokenTarget")
+  issuedTokens   AccountSecurityToken[] @relation("TokenIssuer")
 
   @@unique([schoolId, userId])
   @@unique([schoolId, id], map: "SchoolMembership_school_id_key")
   @@unique([schoolId, schoolLoginId])
   @@index([userId])
   @@index([schoolId, status])
+}
+
+model AccountSecurityToken {
+  id                 String              @id @default(uuid()) @db.Uuid
+  schoolId           String              @db.Uuid
+  membershipId       String              @db.Uuid
+  issuedById         String              @db.Uuid
+  purpose            AccountTokenPurpose
+  tokenHash          String              @unique
+  expiresAt          DateTime            @db.Timestamptz(3)
+  consumedAt         DateTime?           @db.Timestamptz(3)
+  revokedAt          DateTime?           @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  membership         SchoolMembership    @relation("TokenTarget", fields: [schoolId, membershipId], references: [schoolId, id], onDelete: Restrict)
+  issuedBy           SchoolMembership    @relation("TokenIssuer", fields: [schoolId, issuedById], references: [schoolId, id], onDelete: Restrict)
+  @@index([schoolId, membershipId, purpose])
+  @@index([expiresAt])
+}
+
+model AuthAuditLog {
+  id                 String   @id @default(uuid()) @db.Uuid
+  correlationId      String?  @db.Uuid
+  schoolId           String?  @db.Uuid
+  actorMembershipId  String?  @db.Uuid
+  targetMembershipId String?  @db.Uuid
+  event              String
+  outcome            String
+  previousValue      String?
+  newValue           String?
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  @@index([schoolId, createdAt])
+  @@index([targetMembershipId, createdAt])
+}
+
+model AuthCredential {
+  id                String           @id @default(uuid()) @db.Uuid
+  membershipId      String           @unique @db.Uuid
+  membership        SchoolMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  passwordHash      String
+  isActive          Boolean          @default(false)
+  sessionVersion    Int              @default(0)
+  passwordChangedAt DateTime         @default(now()) @db.Timestamptz(3)
+  activatedAt       DateTime?        @db.Timestamptz(3)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(3)
+}
+
+model LoginRateLimit {
+  key         String   @id
+  attempts    Int      @default(0)
+  windowStart DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  @@index([updatedAt])
 }
 
 model MembershipRole {
@@ -401,4 +462,14 @@ model Enrollment {
   @@index([schoolId, academicYearId])
   @@index([schoolId, sectionId, academicYearId])
   @@index([schoolId, sectionId, status])
+}
+
+model EmailChallenge {
+  digest String @id
+  purpose String
+  email String
+  payload Json
+  expiresAt DateTime @db.Timestamptz
+  used Boolean @default(false)
+  @@index([expiresAt], map: "EmailChallenge_expiry")
 }

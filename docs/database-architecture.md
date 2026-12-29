@@ -34,3 +34,6 @@ Follow the Next.js data-security guide: keep database access in server-only data
 - [Prisma ORM 7 PostgreSQL CHECK constraints](https://www.prisma.io/docs/orm/v7/more/troubleshooting/check-constraints)
 - [Better Auth database schema](https://better-auth.com/docs/concepts/database)
 - [Better Auth OAuth email requirement](https://better-auth.com/docs/concepts/oauth)
+# Authentication security extension
+
+Account credentials and session versions belong to existing school memberships. Purpose-bound account security tokens carry composite references to the target and administrator in the same school. Tokens and audit events are not authorization by themselves: server operations revalidate the current session, membership, role and target school. Activation and reset are server-only services; interfaces and secure delivery remain planned. See [authentication-security.md](./authentication-security.md).
